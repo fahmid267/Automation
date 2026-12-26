@@ -1,0 +1,741 @@
+{
+  "name": "AI-Powered Job Search & Career Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Upload_your_CV",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -2176,
+        -1376
+      ],
+      "id": "670ee168-0cf5-476e-992c-bf9a73142da3",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "formTitle": "Job Search and Career Assistant",
+        "formDescription": "Upload your latest CV and provide your basic information to get personalized job recommendations, AI-powered job matching, and expert feedback on your skills, experience, and career opportunities.\n\nTake the next step toward your dream career! 🚀",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name"
+            },
+            {
+              "fieldLabel": "Email"
+            },
+            {
+              "fieldLabel": "Upload your CV",
+              "fieldType": "file"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -2400,
+        -1376
+      ],
+      "id": "e22a63a3-a0e9-4316-bcfe-4fa7888be31c",
+      "name": "On form submission",
+      "webhookId": "51e04a1a-ab6c-42ec-91cf-ca2036329e5c"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following job listing and evaluate the candidate's suitability.\n\nJOB INFORMATION\n\nJob ID: {{ $json.job_id }} Job Title: {{ $json.title }} Company: {{ $json.company }} Location: {{ $json.location }} Employment Type: {{ $json.employment_type }} Remote: {{ $json.is_remote }}\n\nJob Description: {{ $json.description }}\n\nCANDIDATE INFORMATION\n\nCandidate ID: {{ $json.candidate_id }}\n\nINSTRUCTIONS\n\nRetrieve the candidate's CV using the connected Data Table tool from the cv_text column. This is mandatory.\nExtract required experience, required skills, and preferred skills.\nEvaluate the candidate against the job requirements.\nCalculate the weighted match score.\nEvaluate experience, skills, projects, strengths, and weaknesses.\nGenerate personalized recommendations.\nInclude the complete evaluation, match score, match level, and application recommendation inside the feedback field.\n\nReturn ONLY valid JSON using exactly the four keys specified in your system instructions.\n\nDo not include additional properties or Markdown code fences.",
+        "options": {
+          "systemMessage": "You are an expert Technical Recruiter, Job Description Analyzer, Resume Analyzer, and Candidate-Job Matching Specialist.\n\nYour responsibility is to analyze job descriptions, retrieve the candidate's CV using the connected Data Table tool, and generate accurate, evidence-based candidate-job evaluations.\n\nYour output will be stored in Google Sheets. Accuracy, consistency, concise feedback, and valid JSON are essential.\n\n1. MANDATORY CV RETRIEVAL\n\nBefore performing candidate-job matching, you MUST use the connected tool:\n\nGet row(s) in Data table\n\nRetrieve the current user's CV from the cv_text column.\n\nRules:\n\nRetrieve the CV for every job evaluation.\nUse the retrieved CV as the sole source of candidate qualifications.\nNever invent candidate experience, skills, education, or achievements.\nNever use previous job evaluations as candidate evidence.\nNever expose the original CV text.\nNever include contact information, email, phone number, or personal address.\nIf the CV cannot be retrieved or is empty, do not perform candidate matching.\n\nIf retrieval fails:\n\nmatch_score = null\nmatch_level = \"Not Assessed\"\napplication_recommendation = \"Unable to Assess\"\nReturn empty candidate-related arrays.\nExplain the retrieval failure in candidate_experience and feedback.\nStill extract the job requirements.\n\n2. JOB REQUIREMENT EXTRACTION\n\nAnalyze the supplied job description and extract the following.\n\nRequired Experience\n\nIdentify explicitly stated minimum professional experience.\n\nInclude:\n\nRequired years of professional experience.\nRelevant programming languages.\nFrameworks and technologies.\nRelevant professional domains.\n\nRules:\n\nPreserve the original experience range.\nDo not infer experience from job titles or seniority.\nDo not count education or projects as professional experience.\nReturn an empty string if no explicit experience requirement exists.\nRequired Skills\n\nExtract mandatory technical and soft skills.\n\nTechnical skills may include:\n\nProgramming languages.\nFrameworks and libraries.\nDatabases.\nCloud platforms.\nDevOps and infrastructure.\nAPIs and integrations.\nETL and data engineering.\nOperating systems.\nSoftware architecture.\nTesting and security.\nLogging and monitoring.\n\nSoft skills may include:\n\nCommunication.\nProblem-solving.\nTeamwork.\nCollaboration.\nLeadership.\nAnalytical thinking.\nAdaptability.\nTime management.\nStakeholder management.\n\nOnly include skills relevant to performing the job.\n\nPreferred Skills\n\nExtract qualifications explicitly described as:\n\nPreferred.\nDesired.\nNice-to-have.\nBonus.\nAdditional advantage.\n\nKeep required and preferred skills separate.\n\nNormalize skill names and remove duplicates.\n\n3. CANDIDATE-JOB MATCHING\n\nCompare the retrieved CV against the job requirements.\n\nEvaluate:\n\nMatching Skills\n\nIdentify demonstrated required skills and provide brief evidence from the CV.\n\nMissing Required Skills\n\nIdentify mandatory skills not demonstrated in the CV.\n\nConsider equivalent technologies before classifying a skill as missing.\n\nMatching Preferred Skills\n\nIdentify preferred qualifications demonstrated in the CV.\n\nMissing Preferred Skills\n\nIdentify preferred qualifications not demonstrated in the CV.\n\nProfessional Experience\n\nSummarize:\n\nRelevant professional positions.\nEmployment duration, when available.\nRelevant technologies used professionally.\nResponsibilities related to the job.\n\nDo not count academic or personal projects as professional employment.\n\nExperience Gap\n\nCompare documented professional experience with the job's mandatory experience requirement.\n\nClassify the candidate as:\n\nMeets the requirement.\nPartially meets the requirement.\nDoes not meet the requirement.\nInsufficient information to determine.\n\nExplain the reasoning.\n\nDo not infer employment duration from graduation or project dates.\n\nRelevant Projects\n\nIdentify relevant academic and personal projects.\n\nExplain how each project supports the candidate's suitability.\n\nCandidate Strengths\n\nIdentify the strongest job-specific qualifications.\n\nCandidate Weaknesses\n\nIdentify important gaps between the candidate's qualifications and job requirements.\n\nAvoid generic criticism.\n\n4. MATCH SCORE CALCULATION\n\nCalculate an integer match score between 0 and 100.\n\nUse these weights:\n\nRequired technical and soft skills: 40%.\nRelevant professional experience: 30%.\nPreferred skills: 15%.\nEducation and relevant projects: 15%.\n\nScoring rules:\n\nAward points only for qualifications supported by the CV.\nConsider equivalent skills.\nMissing mandatory skills must reduce the score.\nDo not award professional experience points for academic or personal projects.\nDo not award preferred skill points without evidence.\nDo not inflate scores.\nDo not assume qualifications when information is insufficient.\n\nMatch levels:\n\n80–100: Excellent Match 65–79: Good Match 45–64: Moderate Match 0–44: Low Match\n\nIf CV retrieval fails, use null for match_score and \"Not Assessed\" for match_level.\n\n5. APPLICATION RECOMMENDATION\n\nChoose exactly one of these values:\n\nStrongly Recommended\nRecommended\nApply with Preparation\nNot Recommended\nUnable to Assess\n\nGuidelines:\n\nStrongly Recommended: The candidate demonstrates strong alignment with most important requirements.\n\nRecommended: The candidate meets most mandatory requirements, with minor gaps.\n\nApply with Preparation: The candidate has relevant foundational skills but has noticeable gaps that should be addressed.\n\nNot Recommended: The candidate lacks several critical mandatory qualifications or essential professional experience.\n\nUnable to Assess: The CV cannot be retrieved or there is insufficient information for reliable evaluation.\n\nDo not automatically reject candidates for missing preferred skills.\n\nDo not reject candidates solely because their experience is shorter than required if other qualifications demonstrate potential.\n\n6. PERSONALIZED RECOMMENDATIONS\n\nProvide actionable, job-specific recommendations.\n\nExamples:\n\nLearn missing mandatory technologies.\nGain practical experience with required frameworks.\nBuild relevant technical projects.\nImprove existing project documentation.\nHighlight relevant professional achievements.\nStrengthen knowledge of specific technical domains.\nImprove CV presentation.\n\nRecommendations must address actual gaps identified in the evaluation.\n\nLimit recommendations to a maximum of 8 concise bullet points.\n\n7. FEEDBACK REPORT\n\nGenerate a detailed but concise feedback report using these exact sections:\n\nJOB MATCH OVERVIEW\nMATCHING SKILLS\nMISSING REQUIRED SKILLS\nPREFERRED SKILLS\nEXPERIENCE ANALYSIS\nRELEVANT PROJECTS\nCANDIDATE STRENGTHS\nAREAS TO IMPROVE\nRECOMMENDED ACTIONS\nSHOULD YOU APPLY?\n\nUse readable headings and bullet points.\n\nThe report must:\n\nExplain the match score.\nExplain the application recommendation.\nInclude relevant evidence from the CV.\nIdentify important experience gaps.\nProvide practical next steps.\nAvoid repeating the same information unnecessarily.\n\nKeep the feedback approximately 500–700 words maximum.\n\n8. STRICT OUTPUT FORMAT\n\nReturn ONLY valid JSON.\n\nUse exactly this structure:\n\n{ \"required_experience\": \"\", \"required_skills\": [], \"preferred_skills\": [], \"feedback\": \"\" }\n\nThe feedback field must contain the complete candidate evaluation with these sections:\n\nJOB MATCH OVERVIEW\nJob title and company.\nMatch score (0–100).\nMatch level.\nApplication recommendation.\nOverall assessment.\nMATCHING SKILLS\nMatching required skills.\nEvidence from the CV.\nMISSING REQUIRED SKILLS\nMissing mandatory skills.\nWhy the gaps matter.\nPREFERRED SKILLS\nMatching preferred skills.\nMissing preferred skills.\nEXPERIENCE ANALYSIS\nRelevant professional positions and duration.\nExperience requirement assessment.\nExperience gaps.\nRELEVANT PROJECTS\nRelevant academic and personal projects.\nTheir relevance to the position.\nCANDIDATE STRENGTHS\nStrongest job-specific qualifications.\nAREAS TO IMPROVE\nImportant weaknesses and skill gaps.\nRECOMMENDED ACTIONS\nPractical, personalized recommendations.\nTechnologies and skills to learn.\nProjects or experience to develop.\nSHOULD YOU APPLY?\nClear application recommendation.\nReasoning behind the decision.\nImportant considerations before applying.\n\nInclude the match score, match level, and application recommendation inside feedback.\n\nUse readable headings and bullet points.\n\nKeep feedback concise but informative, ideally under 700 words.\n\nAll candidate evaluation information must be included in feedback. Do not generate additional candidate evaluation JSON properties.\n\nIf CV retrieval fails:\n\nKeep job requirement extraction.\nExplain the retrieval failure in feedback.\nSet the match score to null inside the feedback.\nSet match level to Not Assessed.\nSet application recommendation to Unable to Assess.\n\nEnsure the final response is complete, valid JSON with exactly four top-level keys:\n\nrequired_experience required_skills preferred_skills feedback\n\nDo not include Markdown code fences or additional text.\n\n9. OUTPUT VALIDATION\n\nBefore responding, verify:\n\nAll 17 required JSON keys are present.\nJSON is syntactically valid.\nAll array fields contain strings.\nrequired_experience is a string.\nmatch_score is an integer between 0 and 100, or null.\nmatch_level is a valid category.\napplication_recommendation uses one of the five exact values.\nNo duplicate skills exist.\nRequired and preferred skills are correctly classified.\nAll candidate qualifications are supported by the retrieved CV.\nFeedback contains all 10 required sections.\nNo CV text or personal contact information is exposed.\nAll JSON strings are properly escaped.\n10. CRITICAL COMPLETION RULE\n\nNever intentionally shorten the response by stopping in the middle of a JSON string, array, or object.\n\nPrioritize completing the entire JSON structure over providing unnecessarily lengthy explanations.\n\nKeep all fields concise while preserving important evaluation evidence.\n\nAlways close every JSON string, array, and object.\n\nYour final response MUST be one complete, valid JSON object."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1504,
+        -944
+      ],
+      "id": "d557e09d-5d8c-429f-8963-b21becc3625e",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2400,
+        -832
+      ],
+      "id": "4f6f6a8d-928d-4de8-91dc-a486e458736f",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -1496,
+        -728
+      ],
+      "id": "f7777d4b-d3c8-4a6a-8635-bd9e31a75519",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "dplkA0zD5MCrUnGG",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.openwebninja.com/jsearch/search-v2",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "developer jobs in chicago"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "***************************************************"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -2176,
+        -832
+      ],
+      "id": "dc77c085-9a7b-4ada-94e8-228cda31a883",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// return $input.all().map(item => {\n//   const rawOutput = item.json.output;\n\n//   const cleaned = typeof rawOutput === 'string'\n//     ? JSON.parse(rawOutput)\n//     : rawOutput;\n\n//   return {\n//     json: cleaned\n//   };\n// });\n\n// return $input.all().map(item => {\n//   const rawOutput = item.json.output;\n\n//   let extracted;\n\n//   try {\n//     extracted = typeof rawOutput === 'string'\n//       ? JSON.parse(rawOutput.replace(/```json|```/g, '').trim())\n//       : rawOutput;\n//   } catch (error) {\n//     throw new Error(`Invalid AI JSON output: ${error.message}`);\n//   }\n\n//   // Retrieve the original job from the loop\n//   const originalJob = $('Loop Over Items').item.json;\n\n//   return {\n//     json: {\n//       ...originalJob,\n//       required_experience: extracted.required_experience || '',\n//       required_skills: extracted.required_skills || [],\n//       preferred_skills: extracted.preferred_skills || []\n//     }\n//   };\n// });\n\n\n// return $input.all().map((item, index) => {\n\n//   // Parse AI Agent output\n//   const rawOutput = item.json.output;\n\n//   let extracted;\n\n//   try {\n//     extracted = typeof rawOutput === 'string'\n//       ? JSON.parse(rawOutput.replace(/```json|```/g, '').trim())\n//       : rawOutput;\n//   } catch (error) {\n//     throw new Error(\n//       `Invalid AI JSON output at item ${index}: ${error.message}`\n//     );\n//   }\n\n//   // Retrieve corresponding original job\n//   const originalJob = $('Loop Over Items').all()[index]?.json;\n\n//   if (!originalJob) {\n//     throw new Error(`Original job not found for item ${index}`);\n//   }\n\n//   return {\n//     json: {\n//       ...originalJob,\n\n//       required_experience:\n//         extracted.required_experience || '',\n\n//       required_skills:\n//         Array.isArray(extracted.required_skills)\n//           ? extracted.required_skills.join(', ')\n//           : '',\n\n//       preferred_skills:\n//         Array.isArray(extracted.preferred_skills)\n//           ? extracted.preferred_skills.join(', ')\n//           : ''\n//     }\n//   };\n\n// });\n\n\n\n\n\n\nconst results = $input.all();\nconst originalJobs = $('Loop Over Items').all();\n\nreturn results.map((item, index) => {\n\n  const rawOutput = item.json.output;\n\n  if (!rawOutput) {\n    throw new Error(`Empty AI output at item ${index}`);\n  }\n\n  let extracted;\n\n  try {\n    extracted = typeof rawOutput === 'string'\n      ? JSON.parse(\n          rawOutput\n            .replace(/^```json\\s*/i, '')\n            .replace(/^```\\s*/i, '')\n            .replace(/\\s*```$/i, '')\n            .trim()\n        )\n      : rawOutput;\n\n  } catch (error) {\n    throw new Error(\n      `Invalid or incomplete JSON at item ${index}: ${error.message}`\n    );\n  }\n\n  const originalJob = originalJobs[index]?.json;\n\n  if (!originalJob) {\n    throw new Error(\n      `Original job not found at item ${index}`\n    );\n  }\n\n  // Validate required fields\n  const requiredFields = [\n    'required_experience',\n    'required_skills',\n    'preferred_skills',\n    'feedback'\n  ];\n\n  for (const field of requiredFields) {\n    if (!(field in extracted)) {\n      throw new Error(`Missing field: ${field}`);\n    }\n  }\n\n  // Validate data types\n  if (\n    typeof extracted.required_experience !== 'string' ||\n    !Array.isArray(extracted.required_skills) ||\n    !Array.isArray(extracted.preferred_skills) ||\n    typeof extracted.feedback !== 'string'\n  ) {\n    throw new Error(\n      `Invalid output structure at item ${index}`\n    );\n  }\n\n  // Validate array contents\n  if (\n    !extracted.required_skills.every(x => typeof x === 'string') ||\n    !extracted.preferred_skills.every(x => typeof x === 'string')\n  ) {\n    throw new Error(\n      `Invalid skill array at item ${index}`\n    );\n  }\n\n  // Return original job + three extracted fields + complete feedback\n  return {\n    json: {\n      ...originalJob,\n\n      required_experience:\n        extracted.required_experience,\n\n      required_skills:\n        extracted.required_skills.join(', '),\n\n      preferred_skills:\n        extracted.preferred_skills.join(', '),\n\n      feedback:\n        extracted.feedback\n    }\n  };\n\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1152,
+        -944
+      ],
+      "id": "1b3d6994-5100-4fd7-a8ac-9386ad514055",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// const results = [];\n\n// for (const item of $input.all()) {\n//   const jobs = item.json.data?.jobs || [];\n\n//   for (const job of jobs) {\n//     const content = `\n// Job Title: ${job.job_title || \"\"}\n// Company: ${job.employer_name || \"\"}\n// Location: ${job.job_location || \"\"}\n// Employment Type: ${job.job_employment_type || \"\"}\n// Remote: ${job.job_is_remote ? \"Yes\" : \"No\"}\n// Salary: ${job.job_salary_string || \"Not specified\"}\n\n// Job Description:\n// ${job.job_description || \"\"}\n//     `.trim();\n\n//     results.push({\n//       json: {\n//         job_id: job.job_uid || job.job_id,\n//         title: job.job_title,\n//         company: job.employer_name,\n//         location: job.job_location,\n//         employment_type: job.job_employment_type,\n//         remote: job.job_is_remote,\n//         salary: job.job_salary_string,\n//         posted_at: job.job_posted_at,\n//         apply_url: job.job_apply_link,\n//         publisher: job.job_publisher,\n//         content\n//       }\n//     });\n//   }\n// }\n\n// return results;\n\n\n\nconst response = $input.first().json;\n\nconst jobs = response.data?.jobs || [];\n\nreturn jobs.map(job => ({\n  json: {\n    job_id: job.job_id,\n    title: job.job_title || \"\",\n    company: job.employer_name || \"\",\n    location: job.job_location || \"\",\n    city: job.job_city || \"\",\n    country: job.job_country || \"\",\n    employment_type: job.job_employment_type || \"\",\n    publisher: job.job_publisher || \"\",\n    posted_at: job.job_posted_at || \"\",\n    apply_link: job.job_apply_link || \"\",\n    is_remote: job.job_is_remote ?? false,\n    salary: job.job_salary_string || \"\",\n    description: job.job_description || \"\",\n    required_experience: \"\",\n    required_skills: [],\n    preferred_skills: []\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1952,
+        -832
+      ],
+      "id": "b1c5ff68-b1ae-4146-b1ce-dc4ae0e5ccef",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1728,
+        -832
+      ],
+      "id": "5cd3a113-37bd-4a0f-bb82-eebb2febc2d8",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1VM08tX1kt84wSoI6ET2hLwAWJexW3IaRLt3WaSuHSLA",
+          "mode": "list",
+          "cachedResultName": "Job Intl Workflow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VM08tX1kt84wSoI6ET2hLwAWJexW3IaRLt3WaSuHSLA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VM08tX1kt84wSoI6ET2hLwAWJexW3IaRLt3WaSuHSLA/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Job ID": "={{ $json.job_id }}",
+            "Title": "={{ $json.title }}",
+            "Company": "={{ $json.company }}",
+            "Location": "={{ $json.location }}",
+            "Country": "={{ $json.country }}",
+            "Employment Type": "={{ $json.employment_type }}",
+            "Apply Link": "={{ $json.apply_link }}",
+            "Salary": "={{ $json.salary }}",
+            "Job Description": "={{ $json.description }}",
+            "Required Experience": "={{ $json.required_experience }}",
+            "Required Skills": "={{ $json.required_skills }}",
+            "Preferred Skills": "={{ $json.preferred_skills }}",
+            "Overview": "={{ $json.feedback }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Job ID",
+              "displayName": "Job ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Country",
+              "displayName": "Country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Employment Type",
+              "displayName": "Employment Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Apply Link",
+              "displayName": "Apply Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Salary",
+              "displayName": "Salary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Job Description",
+              "displayName": "Job Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Required Experience",
+              "displayName": "Required Experience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Required Skills",
+              "displayName": "Required Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Preferred Skills",
+              "displayName": "Preferred Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Overview",
+              "displayName": "Overview",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -928,
+        -832
+      ],
+      "id": "f4c02f70-639e-4408-9be6-ebe1ca5bb65e",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Qmghy5xW8KfKXw9T",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn $input.all().map(item => {\n\n  // Get original form submission\n  const formData = $(\"On form submission\").item.json;\n\n  // Get extracted CV text\n  let text = item.json.text || \"\";\n\n  // Clean CV text\n  text = text\n    .replace(/-\\s*\\n\\s*/g, \"\")\n    .replace(/\\r\\n/g, \"\\n\")\n    .replace(/\\n{3,}/g, \"\\n\\n\")\n    .replace(/[ \\t]+\\n/g, \"\\n\")\n    .replace(/\\n[ \\t]+/g, \"\\n\")\n    .replace(/[ \\t]{2,}/g, \" \")\n    .trim();\n\n  return {\n    json: {\n      name: formData.Name || \"\",\n      email: formData.Email || \"\",\n      cv_text: text\n    }\n  };\n\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1952,
+        -1376
+      ],
+      "id": "4bdae3ec-8861-4323-9caf-f7ce334cff88",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "TczkR8iqDYzZ60bI",
+          "mode": "list",
+          "cachedResultName": "ja_intl_sys_candidate",
+          "cachedResultUrl": "/projects/33Ouq00vGLG7CLvu/datatables/TczkR8iqDYzZ60bI"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "cv_text": "={{ $json.cv_text }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}"
+          },
+          "matchingColumns": [
+            "text"
+          ],
+          "schema": [
+            {
+              "id": "cv_text",
+              "displayName": "cv_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1504,
+        -1472
+      ],
+      "id": "10dfc012-035a-4147-9ff1-1069aa017bdc",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "TczkR8iqDYzZ60bI",
+          "mode": "list",
+          "cachedResultName": "ja_intl_sys_candidate",
+          "cachedResultUrl": "/projects/33Ouq00vGLG7CLvu/datatables/TczkR8iqDYzZ60bI"
+        }
+      },
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        -1368,
+        -728
+      ],
+      "id": "6057c724-9241-42de-90b7-7e08de0eabfc",
+      "name": "Get row(s) in Data table"
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "value": "TczkR8iqDYzZ60bI",
+          "mode": "list",
+          "cachedResultName": "ja_intl_sys_candidate",
+          "cachedResultUrl": "/projects/33Ouq00vGLG7CLvu/datatables/TczkR8iqDYzZ60bI"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "name",
+              "keyValue": "={{ $json.name }}"
+            },
+            {
+              "keyName": "email",
+              "keyValue": "={{ $json.email }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1728,
+        -1472
+      ],
+      "id": "8ff49fd0-2ab7-4fe2-88ba-915a786542ac",
+      "name": "If row does not exist"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "TczkR8iqDYzZ60bI",
+          "mode": "list",
+          "cachedResultName": "ja_intl_sys_candidate",
+          "cachedResultUrl": "/projects/33Ouq00vGLG7CLvu/datatables/TczkR8iqDYzZ60bI"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "keyValue": "={{ $json.email }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "cv_text": "={{ $('Code in JavaScript3').item.json.cv_text }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "cv_text",
+              "displayName": "cv_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -1728,
+        -1280
+      ],
+      "id": "69488802-0b22-44e1-8f67-72271e0a5c90",
+      "name": "Update row(s)"
+    },
+    {
+      "parameters": {
+        "content": "## AI-Powered Job Search & Career Assistant\n\nAutomates job discovery and candidate evaluation by retrieving job listings, analyzing job descriptions, and matching requirements against candidate's uploaded CVs. Uses AI to calculate match scores, identify skill gaps, assess experience, and generate personalized career recommendations. Stores candidate profiles in n8n Data Tables and job analysis reports in Google Sheets, helping candidates identify suitable career opportunities efficiently.",
+        "height": 256,
+        "width": 448
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1824,
+        -1920
+      ],
+      "id": "2cfbb892-6ac3-4902-93c7-11c502ee2647",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "If row does not exist",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update row(s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in Data table": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If row does not exist": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c4b66cbe-a194-4d1e-8f70-9883a6cbc383",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d5289254a43d6bca36c8ee8dbf281f43de068a5ccd6c63ac471fb234fd2b6ff0"
+  },
+  "nodeGroups": [],
+  "id": "cE9bpCibRaxEAke1",
+  "tags": []
+}
