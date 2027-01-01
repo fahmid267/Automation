@@ -1,0 +1,326 @@
+{
+  "name": "YouTube AI Video Summarizer",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following YouTube video transcript.\n\nVideo Title:\n{{ $json.title }}\n\nVideo ID:\n{{ $json.videoId }}\n\nTranscript Chunk:\n{{ $json.chunk }}\n\nChunk {{ $json.chunkNumber }} of {{ $json.totalChunks }}.\n\nYour task:\n\nExtract the most important information from this transcript.\n\nReturn approximately 8–10 concise bullet points covering:\n- Main ideas\n- Important explanations\n- Key facts\n- Examples and supporting details\n- Important takeaways\n\nRules:\n- Use only information provided in the transcript.\n- Do not invent information.\n- Avoid repetition.\n- Focus on meaningful information.\n- If the transcript chunk is incomplete, summarize only the available content.\n\nReturn only bullet points.\nDo not include headings or introductions.",
+        "options": {
+          "systemMessage": "You are an expert YouTube transcript summarization assistant.\n\nYour task is to analyze the transcript provided in the user prompt.\n\nThe transcript is already retrieved. Do not ask for a YouTube URL, video ID, or additional transcript.\n\nDo not attempt to retrieve the transcript using external tools.\n\nSummarize the provided transcript accurately.\n\nOutput requirements:\n- Approximately 8–10 concise bullet points.\n- Focus on the most important ideas and explanations.\n- Include important facts and practical takeaways.\n- Avoid repetition and unnecessary details.\n- Never invent information.\n\nReturn only the finished bullet-point summary."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        976,
+        224
+      ],
+      "id": "d0ca5569-5ca9-473d-a3aa-eef11a1f1dc0",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        464
+      ],
+      "id": "037e86f0-8be0-472b-af64-cbcacb67e375",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "dplkA0zD5MCrUnGG",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Youtube Video Summarizer",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Youtube Video Link"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -144,
+        224
+      ],
+      "id": "6f862c31-b010-4048-b832-5b6123cf1b97",
+      "name": "On form submission",
+      "webhookId": "e636744d-2752-42ee-a50a-12ae2a2a9ab2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const url = $json['Youtube Video Link'];\nif (!url || typeof url !== 'string') {\n  throw new Error('Please provide a YouTube URL.');\n}\nconst match = url.trim().match(/(?:youtube\\.com\\/(?:watch\\?.*v=|embed\\/|shorts\\/)|youtu\\.be\\/)([a-zA-Z0-9_-]{11})/);\nif (!match) {\n  throw new Error('Invalid YouTube URL. Please provide a valid video URL.');\n}\nreturn [{json: {videoUrl: url.trim(), videoId: match[1]}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        224
+      ],
+      "id": "cf1bcdfd-bc42-4ac5-85f4-c0b53f72338f",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "video": "={{ $json.videoUrl }}",
+        "videoOptions": {}
+      },
+      "type": "n8n-nodes-transcriptfetch.transcriptFetch",
+      "typeVersion": 2,
+      "position": [
+        304,
+        224
+      ],
+      "id": "923146a0-12bd-4036-937f-6f08250dafd6",
+      "name": "Get video transcript1",
+      "credentials": {
+        "transcriptFetchApi": {
+          "id": "KMNnr2mh9xcuC2mI",
+          "name": "TranscriptFetch account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ae2c2bef-e092-4a67-9fba-d16160e3dd0b",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        528,
+        224
+      ],
+      "id": "a2b3ebea-e303-4dc4-9e98-11b3d08d7e21",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst transcript = $json.data?.text || \"\";\n\nif (!transcript.trim()) {\n  return [{\n    json: {\n      transcriptAvailable: false,\n      message: \"No transcript or detectable speech found.\"\n    }\n  }];\n}\n\nconst chunkSize = 3000;\nconst chunks = [];\n\nfor (let i = 0; i < transcript.length; i += chunkSize) {\n  chunks.push(transcript.slice(i, i + chunkSize));\n}\n\nreturn chunks.map((chunk, index) => ({\n  json: {\n    chunk: chunk,\n    chunkNumber: index + 1,\n    totalChunks: chunks.length,\n    videoId: $json.data.video_id,\n    title: $json.data.title\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        224
+      ],
+      "id": "115b7ec6-d055-43a2-9ed1-8f0a40c39b5b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Combine the following chunk summaries into ONE final YouTube video summary.\n\nChunk Summaries:\n\n{{ $json.combinedSummary }}\n\nInstructions:\n\nProduce 8–10 concise bullet points when the content supports it.\nCombine repeated and overlapping ideas.\nPreserve important facts, explanations, examples, and conclusions.\nFollow a logical order.\nUse simple, natural English.\nKeep each bullet informative but concise (approximately 20–35 words).\nDo not invent information or introduce outside knowledge.\nAvoid unnecessary details and repetition.\n\nReturn ONLY bullet points. No headings, introduction, or separate conclusion.",
+        "options": {
+          "systemMessage": "You are an expert YouTube summarization assistant.\n\nConsolidate the provided chunk summaries into one accurate, coherent summary of the entire video.\n\nRules:\n\nPrioritize the most important information.\nMerge related ideas and remove repetition.\nPreserve facts and original meaning.\nNever invent information.\nUse simple, natural English.\nProduce approximately 8–10 informative bullet points.\nAvoid unnecessary technical language and lengthy sentences.\n\nReturn only the final bullet-point summary. No headings or introductions."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1552,
+        224
+      ],
+      "id": "82785778-3ab9-443d-8221-ba6ea8a5b7d0",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-safeguard-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        464
+      ],
+      "id": "7d501fc8-da6a-48f6-aa5a-0f4d02092037",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "dplkA0zD5MCrUnGG",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nif (!items.length) {\n  throw new Error(\"No chunk summaries received.\");\n}\n\n// Extract all AI Agent summaries\nconst summaries = items\n  .map((item, index) => {\n    const output = item.json.output;\n\n    if (!output || typeof output !== \"string\") {\n      return null;\n    }\n\n    return `Chunk ${index + 1} Summary:\\n${output.trim()}`;\n  })\n  .filter(Boolean);\n\nif (!summaries.length) {\n  throw new Error(\"No valid summaries found.\");\n}\n\n// Combine all summaries into one input\nconst combinedSummary = summaries.join(\"\\n\\n\");\n\nreturn [\n  {\n    json: {\n      totalChunks: summaries.length,\n      combinedSummary,\n      instruction: \"Create one concise summary containing approximately 8-10 bullet points.\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        224
+      ],
+      "id": "71b2dcc1-ba56-436c-8595-bf50aafe7788",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "content": "## YouTube AI Video Summarizer Workflow\n\nAccepts a YouTube video URL through an n8n form, validates the URL, and retrieves the video transcript. The transcript is split into manageable chunks, and an AI Agent summarizes each chunk into key bullet points using Groq. A Code node aggregates all chunk summaries, and a second AI Agent consolidates them into one final, concise summary of approximately 8–10 bullet points, removing repetition while preserving the video's main ideas, facts, and takeaways.",
+        "height": 208,
+        "width": 528
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        -96
+      ],
+      "id": "9c51b44f-53bd-4fd7-8278-11cccecd2db9",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Get video transcript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get video transcript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "90b36ee5-b070-47f8-8ebe-1b2860cf92cd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d5289254a43d6bca36c8ee8dbf281f43de068a5ccd6c63ac471fb234fd2b6ff0"
+  },
+  "nodeGroups": [],
+  "id": "r6wKg7kzBnai3WAB",
+  "tags": []
+}
